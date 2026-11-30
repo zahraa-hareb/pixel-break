@@ -5,7 +5,7 @@ A local-first focus timer with pixel-art break rewards and Egyptian Arabic rewar
 ## Portable Windows x64 widget
 
 Extract `Pixel-Break-Windows-x64.zip` into a folder and double-click
-`Pixel Break.cmd`. Keep the extracted files together. The ZIP includes
+`Pixel Break.vbs`. Keep the extracted files together. The ZIP includes
 Node.js and its license notices. This version uses the Windows desktop
 directly and can run offline.
 
@@ -33,7 +33,7 @@ directly from source.
 
 ### Windows desktop widget
 
-On Windows, double-click **Pixel Break.cmd** for the always-on-top desktop
+On Windows, double-click **Pixel Break.vbs** for the always-on-top desktop
 widget. It uses Windows Forms and Node.js. Click to start or pause, drag to
 reposition, and right-click to take an unlocked break or close the widget.
 Desktop history lives in `%LOCALAPPDATA%\PixelBreak\desktop.json` and is

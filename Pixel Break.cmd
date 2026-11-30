@@ -1,3 +1,2 @@
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0desktop.ps1"
-if errorlevel 1 pause
+start "" "%SystemRoot%\System32\wscript.exe" "%~dp0Pixel Break.vbs"
