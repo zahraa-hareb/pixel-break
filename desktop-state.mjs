@@ -8,6 +8,13 @@ import { fresh, decode, act, advance, dateKey, minute, rewards, streak } from '.
 const dir = join(process.env.LOCALAPPDATA, 'PixelBreak');
 mkdirSync(dir, { recursive: true });
 const file = join(dir, 'desktop.json');
+const reportPath = join(dir, 'focus-report.html');
+function saveReport(s, now) {
+  const today = dateKey(new Date(now));
+  const days = { [today]: { ms: 0, used: [] }, ...s.days };
+  writeFileSync(reportPath + '.tmp', reportPage(days, 'desktop', new Date(now), s.sessions));
+  renameSync(reportPath + '.tmp', reportPath);
+}
 let state = fresh();
 try { state = decode(readFileSync(file, 'utf8')); }
 catch (err) { if (err.code !== 'ENOENT') throw err; }
@@ -82,11 +89,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
   }
   if (action === 'web-report') {
-    const path = join(dir, 'focus-report.html');
     try {
-      const days = { [today]: { ms: 0, used: [] }, ...s.days };
-      writeFileSync(path, reportPage(days, 'desktop', new Date(now), s.sessions));
-      console.log(JSON.stringify({ path }));
+      saveReport(s, now);
+      console.log(JSON.stringify({ path: reportPath }));
     } catch (error) { console.log(JSON.stringify({ error: error.message })); }
     continue;
   }
@@ -112,6 +117,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     writeFileSync(file + '.tmp', JSON.stringify(s));
     renameSync(file + '.tmp', file);
     state = s;
+    if (action === 'reset-today' || action === 'delete-session') {
+      try { saveReport(s, now); }
+      catch { console.error('Could not refresh the report file. Reopen Report to retry.'); }
+    }
   }
   const d = s.days[dateKey(new Date(now))] ?? { ms: 0, used: [] };
   const next = rewards.find(r => r.at * minute > d.ms);

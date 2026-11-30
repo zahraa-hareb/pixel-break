@@ -13,6 +13,7 @@ export function reportPage(days, source, now = new Date(), sessions = []) {
     return hours ? `${hours}h ${minutes}m` : minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
   }
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${source === 'desktop' ? '<meta http-equiv="refresh" content="15">' : ''}
 <title>Focus report · Pixel Break</title><style>
 *{box-sizing:border-box}body{margin:0;background:#17151e;color:#f6f2fa;font:1rem/1.5 system-ui,sans-serif}
 main{max-width:56rem;margin:auto;padding:clamp(1rem,5vw,3rem)}header{color:#baf582;font:bold .9rem monospace;letter-spacing:.1em}
