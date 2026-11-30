@@ -90,6 +90,17 @@ try {
             $item.Enabled = $data.mode -ne 'Break'
             $item.Add_Click({ param($sender,$event) Refresh-Timer "break $($sender.Tag)" })
         }
+        $webItem = $menu.Items.Add('Open web report')
+        $webItem.Add_Click({
+            try {
+                $worker.StandardInput.WriteLine('web-report')
+                $result = $worker.StandardOutput.ReadLine() | ConvertFrom-Json
+                if ($result.error) { throw $result.error }
+                Start-Process -FilePath $result.path
+            } catch {
+                [void][Windows.Forms.MessageBox]::Show($form,$_.Exception.Message,'Could not open report')
+            }
+        })
         $reportItem = $menu.Items.Add('Export daily report...')
         $reportItem.Add_Click({
             $save = New-Object Windows.Forms.SaveFileDialog

@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { reportPage } from './report.mjs';
 import { createInterface } from 'node:readline';
 import { fresh, decode, act, advance, dateKey, minute, rewards, streak } from './timer.mjs';
 
@@ -16,6 +17,15 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (action === 'toggle' || action === 'break') act(s, now, action, id);
   else advance(s, now);
   const today = dateKey(new Date(now));
+  if (action === 'web-report') {
+    const path = join(dir, 'focus-report.html');
+    try {
+      const days = { [today]: { ms: 0, used: [] }, ...s.days };
+      writeFileSync(path, reportPage(days, 'desktop', new Date(now)));
+      console.log(JSON.stringify({ path }));
+    } catch (error) { console.log(JSON.stringify({ error: error.message })); }
+    continue;
+  }
   if (action === 'reset-today') {
     s.focus = null;
     s.rest = null;

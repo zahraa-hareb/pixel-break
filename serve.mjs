@@ -5,7 +5,7 @@ const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/index.html', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
-  ...['app', 'timer', 'art'].map(name => [`/${name}.mjs`, [`${name}.mjs`, 'text/javascript']]),
+  ...['app', 'timer', 'art', 'report'].map(name => [`/${name}.mjs`, [`${name}.mjs`, 'text/javascript']]),
 ]);
 const port = Number(process.env.PIXEL_BREAK_PORT ?? 4180);
 createServer(async (req, res) => {

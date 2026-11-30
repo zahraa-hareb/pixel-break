@@ -1,0 +1,30 @@
+export function reportPage(days, source, now = new Date()) {
+  const rows = Object.entries(days)
+    .filter(([date]) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    .sort(([a], [b]) => b.localeCompare(a));
+  const total = rows.reduce((sum, [, day]) => sum + day.ms, 0);
+  const breaks = rows.reduce((sum, [, day]) => sum + day.used.length, 0);
+  const peak = Math.max(1, ...rows.map(([, d]) => d.ms));
+  function duration(ms) {
+    const seconds = Math.floor(ms / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    return hours ? `${hours}h ${minutes}m` : minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+  }
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus report · Pixel Break</title><style>
+*{box-sizing:border-box}body{margin:0;background:#17151e;color:#f6f2fa;font:1rem/1.5 system-ui,sans-serif}
+main{max-width:56rem;margin:auto;padding:clamp(1rem,5vw,3rem)}header{color:#baf582;font:bold .9rem monospace;letter-spacing:.1em}
+h1{font-size:clamp(2rem,6vw,3rem);margin:.8rem 0 0}p{color:#cec2da;margin:.35rem 0 1.5rem}
+.stats{display:flex;gap:1rem;flex-wrap:wrap}.stats div{flex:1;padding:1rem;border:1px solid #524760;border-radius:.75rem}
+strong{display:block;color:#baf582;font-size:1.5rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.65rem .25rem;border-bottom:1px solid #453d50}
+meter{display:block;width:90%;height:.7rem;accent-color:#baf582}time{white-space:nowrap}
+@media print{body{background:white;color:black}header,p,strong{color:black}tr{break-inside:avoid}}
+</style><main><header>PIXEL BREAK</header><h1>Focus report</h1>
+<p>${source === 'desktop' ? 'Windows widget' : 'Browser timer'} · As of ${now.toLocaleString()}</p>
+<section class="stats" aria-label="All-time totals"><div><strong>${duration(total)}</strong>Total focus</div><div><strong>${breaks}</strong>Breaks taken</div></section>
+<h2>Daily history</h2><table><thead><tr><th>Date</th><th>Focused time</th><th>Breaks</th></tr></thead><tbody>
+${rows.map(([date, day]) => `<tr><th scope="row"><time>${date}</time></th><td>${duration(day.ms)}<meter aria-label="Focus relative to your longest day" max="${peak}" value="${day.ms}"></meter></td><td>${day.used.length}</td></tr>`).join('')}
+</tbody></table></main></html>`;
+}
+

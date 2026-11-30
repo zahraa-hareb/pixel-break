@@ -153,6 +153,23 @@ function render() {
 }
 
 draw($('mascot'), 'stand');
+$('report').onclick = async () => {
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) { $('status').textContent = 'Allow pop-ups for this timer to open the report.'; return; }
+  tab.opener = null;
+  try {
+    const { reportPage } = await import('./report.mjs');
+    const now = new Date();
+    const state = advance(read(), now.getTime());
+    const days = { [dateKey(now)]: { ms: 0, used: [] }, ...state.days };
+    tab.document.open();
+    tab.document.write(reportPage(days, 'browser', now));
+    tab.document.close();
+  } catch {
+    tab.close();
+    $('status').textContent = 'Could not open the report. Restart the local server and try again.';
+  }
+};
 $('toggle').onclick = () => update(previous.rest ? 'end' : previous.focus === null ? 'start' : 'pause');
 $('compact').onclick = () => {
   const hidden = $('details').hidden = !$('details').hidden;

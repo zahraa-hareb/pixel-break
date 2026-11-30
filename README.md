@@ -38,6 +38,10 @@ Run `node --test timer.test.mjs` for the timer tests.
 
 ## Timer and reminders
 
+Choose **Open web report** from the desktop right-click menu or the browser
+timer's Today panel. Each report shows the selected timer's daily focus and
+break counts, with all-time totals. Open it again for the latest snapshot.
+
 Focus accrues until you pause it or start a reward break. If you close the page
 with focus running, the elapsed time counts when you open it again. Breaks end
 in a paused state. Today's total and rewards follow your local calendar day.
