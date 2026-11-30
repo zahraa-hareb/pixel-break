@@ -10,6 +10,11 @@ Node.js and its license notices. This version uses the Windows desktop
 directly and can run offline.
 
 Right-click **New timed session** to name a task and set its duration.
+Or click **More** to edit the task and minutes in the widget. The panel also
+has **Report** and **Options** buttons. While the widget has keyboard focus,
+use **Ctrl+N** to edit a session, **Enter** to start it from an input,
+**Ctrl+P** to start or pause the timer, and **Esc** to collapse the controls.
+Use **Tab** and **Shift+Tab** to move between controls.
 The widget counts down, supports click-to-pause and resumes on another
 click. At zero it pauses automatically. Earlier work still counts toward
 today's total. Open the desktop web report for a breakdown by session.
