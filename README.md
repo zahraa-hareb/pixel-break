@@ -1,0 +1,46 @@
+# Pixel Break
+
+A local-first focus timer with pixel-art break rewards and Egyptian Arabic reward messages.
+
+## Portable Windows x64 widget
+
+Extract `Pixel-Break-Windows-x64.zip` into a folder and double-click
+`Pixel Break.cmd`. Keep the extracted files together. The ZIP includes
+Node.js and its license notices. This version uses the Windows desktop
+directly and can run offline.
+
+## Quick start after cloning
+
+Install Node.js 20 or later and check that `node --version` works in a new
+terminal. Clone this repository using its GitHub **Code** URL, then open the
+cloned folder. Both versions use only built-in runtime libraries and run
+directly from source.
+
+### Windows desktop widget
+
+On Windows, double-click **Pixel Break.cmd** for the always-on-top desktop
+widget. It uses Windows Forms and Node.js. Click to start or pause, drag to
+reposition, and right-click to take an unlocked break or close the widget.
+Desktop history lives in `%LOCALAPPDATA%\PixelBreak\desktop.json` and is
+independent of browser history. Close a running widget to keep counting
+elapsed focus time, or pause before closing to stop counting.
+
+### Browser version on Windows or macOS
+
+From this directory, run `node serve.mjs` with Node.js 20 or later and open
+[Pixel Break](http://localhost:4180) in a current desktop browser.
+Set the `PIXEL_BREAK_PORT` environment variable if port 4180 is occupied.
+Run `node --test timer.test.mjs` for the timer tests.
+
+## Timer and reminders
+
+Focus accrues until you pause it or start a reward break. If you close the page
+with focus running, the elapsed time counts when you open it again. Breaks end
+in a paused state. Today's total and rewards follow your local calendar day.
+Thirty minutes of focus qualifies the day for a streak.
+
+Progress is stored in your browser profile on the app's origin. Tabs on the
+same origin serialize timer changes using Web Locks. Keep using the same URL
+and port to see your progress. Browser notifications are optional and require
+the app to remain open. Reward previews are available from the Today panel.
+

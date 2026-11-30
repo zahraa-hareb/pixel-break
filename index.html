@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixel Break</title>
+<link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script>
+<body><main>
+<header><span class="brand"><span aria-hidden="true">▦</span> PIXEL BREAK</span><button id="compact" aria-pressed="false">Compact view</button></header>
+<section class="hero" aria-label="Focus timer">
+<div class="scene"><canvas id="mascot" width="32" height="32" aria-hidden="true"></canvas></div>
+<div class="timer"><div id="mode" class="label">READY TO FOCUS</div><div id="clock" role="timer">0:00:00</div><p id="next"></p></div>
+<button class="primary" id="toggle">Start focus</button>
+</section>
+<p id="status" role="status"></p>
+<div id="details"><section class="overview" aria-labelledby="today">
+<div><p id="date" class="label"></p><h1 id="today">Today</h1></div>
+<div class="stats"><div><strong id="worked">0m</strong><span>Focused today</span></div><div><strong id="streak">0 days</strong><span>Current streak</span></div></div>
+<p id="goal"></p></section>
+<section aria-labelledby="rewards"><div class="section-heading"><h2 id="rewards">Break rewards</h2><span>Resets daily</span></div><div id="cards"></div></section>
+<footer><button id="notifications">Enable reminders</button><span>Saved on this device</span></footer></div>
+</main>
+<dialog id="reward-dialog" aria-labelledby="dialog-title"><div class="burst"><canvas id="reward-art" width="32" height="32" aria-hidden="true"></canvas></div><div class="dialog-body"><p class="label" id="dialog-label"></p><h2 id="dialog-title"></h2><p id="english"></p><p id="arabic" dir="rtl" lang="ar-EG"></p><div class="dialog-actions"><button id="later">Later</button><button class="primary" id="nice">NICE</button></div></div></dialog>
+</body></html>

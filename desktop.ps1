@@ -1,0 +1,111 @@
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+$mutex = New-Object Threading.Mutex($false, 'Local\PixelBreakDesktopWidget')
+try { $owns = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owns = $true }
+if (!$owns) { return }
+try {
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $runtime = Join-Path $PSScriptRoot 'runtime\node.exe'
+    if (!(Test-Path -LiteralPath $runtime)) { $runtime = (Get-Command node.exe).Source }
+    $info.FileName = $runtime
+    $info.Arguments = 'desktop-state.mjs'
+    $info.WorkingDirectory = $PSScriptRoot
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $worker = [Diagnostics.Process]::Start($info)
+    $form = New-Object Windows.Forms.Form
+    $form.Text = 'Pixel Break'
+    $form.FormBorderStyle = 'None'
+    $form.TopMost = $true
+    $form.StartPosition = 'Manual'
+    $form.ClientSize = New-Object Drawing.Size(254,62)
+    $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $form.Location = New-Object Drawing.Point(($area.Left + [int](($area.Width-254)/2)),($area.Top+6))
+    $form.BackColor = [Drawing.ColorTranslator]::FromHtml('#292334')
+    $clockFont = New-Object Drawing.Font('Consolas',17,[Drawing.FontStyle]::Bold)
+    $smallFont = New-Object Drawing.Font('Segoe UI',9)
+    $menu = New-Object Windows.Forms.ContextMenuStrip
+    $form.ContextMenuStrip = $menu
+    $tip = New-Object Windows.Forms.ToolTip
+    $tip.SetToolTip($form, 'Click to start or pause. Drag to move. Right-click for breaks and exit.')
+    function Refresh-Timer([string]$command) {
+        $worker.StandardInput.WriteLine($command)
+        $result = $worker.StandardOutput.ReadLine()
+        if (!$result) { throw 'The desktop timer could not load or save its state.' }
+        $script:data = $result | ConvertFrom-Json
+        $form.Invalidate()
+    }
+    Refresh-Timer 'tick'
+    $form.Add_Paint({
+        param($sender,$event)
+        $g = $event.Graphics
+        $g.FillRectangle([Drawing.Brushes]::DarkSlateBlue,6,6,49,49)
+        $g.FillRectangle([Drawing.Brushes]::YellowGreen,17,17,25,25)
+        $g.FillRectangle([Drawing.Brushes]::PaleGreen,20,13,19,6)
+        $g.FillRectangle([Drawing.Brushes]::Black,21,23,3,5)
+        $g.FillRectangle([Drawing.Brushes]::Black,34,23,3,5)
+        $g.FillRectangle([Drawing.Brushes]::DarkGreen,26,32,6,3)
+        $g.FillRectangle([Drawing.Brushes]::OliveDrab,17,42,8,4)
+        $g.FillRectangle([Drawing.Brushes]::OliveDrab,34,42,8,4)
+        $s = $data.seconds
+        $time = '{0}:{1:00}:{2:00}' -f [math]::Floor($s/3600),[math]::Floor(($s%3600)/60),($s%60)
+        $g.DrawString($time,$clockFont,[Drawing.Brushes]::White,60,1)
+        $line = if ($data.mode -eq 'Paused') { 'Click to focus' } elseif ($data.mode -eq 'Break') { 'On break' } else { $data.next }
+        $g.DrawString($line,$smallFont,[Drawing.Brushes]::Gainsboro,62,31)
+        $g.FillRectangle([Drawing.Brushes]::DimGray,63,52,180,4)
+        $g.FillRectangle([Drawing.Brushes]::PaleGreen,63,52,[int](180*$data.progress),4)
+    })
+    $form.Add_MouseDown({ param($sender,$event)
+        if ($event.Button -eq 'Left') { $script:start = [Windows.Forms.Cursor]::Position; $script:origin = $form.Location; $script:drag = $false; $form.Capture = $true }
+    })
+    $form.Add_MouseMove({
+        if ($script:start) {
+            $p = [Windows.Forms.Cursor]::Position
+            $dx = $p.X-$start.X; $dy = $p.Y-$start.Y
+            if ([math]::Abs($dx)+[math]::Abs($dy) -gt 4) { $script:drag = $true }
+            if ($drag) { $form.Location = New-Object Drawing.Point(($origin.X+$dx),($origin.Y+$dy)) }
+        }
+    })
+    $form.Add_MouseUp({ param($sender,$event)
+        if ($event.Button -eq 'Left' -and $script:start) {
+            $script:start = $null; $form.Capture = $false
+            if (!$drag) { Refresh-Timer 'toggle' }
+        }
+    })
+    $menu.Add_Opening({
+        $menu.Items.Clear()
+        $summary = $menu.Items.Add("Current streak: $($data.streak) days")
+        $summary.Enabled = $false
+        foreach ($reward in $data.available) {
+            $item = $menu.Items.Add("$($reward.title) ($($reward.length) min)")
+            $item.Tag = $reward.id
+            $item.Enabled = $data.mode -ne 'Break'
+            $item.Add_Click({ param($sender,$event) Refresh-Timer "break $($sender.Tag)" })
+        }
+        $exitItem = $menu.Items.Add('Close widget')
+        $exitItem.Add_Click({ $form.Close() })
+    })
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Interval = 500
+    $timer.Add_Tick({
+        $before = @($data.available | ForEach-Object { $_.id })
+        Refresh-Timer 'tick'
+        $newReward = $data.available | Where-Object { $_.id -notin $before } | Select-Object -First 1
+        if ($newReward) {
+            $tip.Show("$($newReward.title)  Right-click to take your break.",$form,10,54,5000)
+        }
+    })
+    $timer.Start()
+    [void]$form.ShowDialog()
+} finally {
+    if ($timer) { $timer.Dispose() }
+    if ($worker) { $worker.StandardInput.Close(); $worker.Dispose() }
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+}
+
