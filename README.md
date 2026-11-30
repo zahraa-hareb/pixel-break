@@ -9,6 +9,11 @@ Extract `Pixel-Break-Windows-x64.zip` into a folder and double-click
 Node.js and its license notices. This version uses the Windows desktop
 directly and can run offline.
 
+Completing a timed session opens a pixel-art celebration with **Take a break**
+and **Keep working**. Reward milestones also open the card during focus.
+When no milestone break is available, a completed session offers a three-minute
+stretch break. Continuing after completion starts open-ended focus time.
+
 Right-click **New timed session** to name a task and set its duration.
 Or click **More** to edit the task and minutes in the widget. The panel also
 has **Report** and **Options** buttons. While the widget has keyboard focus,

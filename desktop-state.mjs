@@ -70,6 +70,27 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
   }
   const today = dateKey(new Date(now));
+  if (action === 'reward-choice') {
+    const [, , rewardId, sessionId, shownDay] = line.split(' ');
+    const completed = session && session.id === sessionId && !session.closed && session.remaining === 0;
+    if (completed) session.celebrated = true;
+    const day = s.days[today];
+    const earned = shownDay === today && day && rewards.find(r => r.id === rewardId && day.ms >= r.at * minute && !day.used.includes(r.id));
+    if (earned) {
+      day.announced ??= [];
+      for (const reward of rewards.filter(r => r.at <= earned.at)) {
+        if (!day.announced.includes(reward.id)) day.announced.push(reward.id);
+      }
+    }
+    if (id === 'break' && earned) act(s, now, 'break', rewardId);
+    else if (id === 'break' && completed && !s.rest) {
+      (s.days[today] ??= { ms: 0, used: [] }).used.push('short');
+      s.rest = { id: 'short', ends: now + 3 * minute };
+    } else if (id === 'continue' && !s.rest && s.focus === null) {
+      if (session?.remaining === 0) session.closed = true;
+      s.focus = now;
+    }
+  }
   if (action === 'tracking') s.tracking = id === 'on';
   if (['tracking', 'toggle', 'break', 'session', 'reset-today'].includes(action)) lastSample = now;
   if (action === 'sample') {
@@ -152,8 +173,16 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
   const d = s.days[dateKey(new Date(now))] ?? { ms: 0, used: [] };
   const next = rewards.find(r => r.at * minute > d.ms);
+  const available = rewards.filter(r => r.at * minute <= d.ms && !d.used.includes(r.id));
+  const complete = session && !session.closed && !session.celebrated && session.remaining === 0;
+  const unlock = available.filter(r => !d.announced?.includes(r.id)).at(-1);
+  const offer = unlock ?? (complete && available.at(-1));
   console.log(JSON.stringify({
     tracking: s.tracking === true,
+    celebration: !s.rest && (complete || unlock) ? {
+      day: today, sessionId: complete ? session.id : '-', sessionName: complete ? session.name : '',
+      reward: offer || { id: 'short', title: 'Stretch break', length: 3, ar: 'برافو عليك! وقت استراحة صغيرة.' },
+    } : null,
     focusSeconds: Math.floor(d.ms / 1000),
     sessionName: session && !session.closed ? session.name : '',
     seconds: s.rest ? Math.ceil((s.rest.ends-now)/1000) : session && !session.closed ?
@@ -161,7 +190,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     mode: s.rest ? 'Break' : s.focus !== null ? 'Focus' : 'Paused',
     next: next ? next.title + ' in ' + Math.ceil((next.at * minute-d.ms)/minute) + 'm' : 'All rewards unlocked',
     progress: next ? d.ms/(next.at * minute) : 1,
-    streak: streak(s, now), available: rewards.filter(r => r.at * minute <= d.ms && !d.used.includes(r.id)),
+    streak: streak(s, now), available,
   }));
 }
 if (pendingSamples) {

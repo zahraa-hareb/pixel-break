@@ -17,10 +17,10 @@ export function decode(raw) {
     const s = JSON.parse(raw);
     if (s?.version !== 1 || (s.focus !== null && !time(s.focus)) || !s.days || Array.isArray(s.days) ||
       typeof s.days !== 'object' || (s.rest !== null && (!s.rest || !time(s.rest.ends) ||
-      !rewards.some(r => r.id === s.rest.id))) || (s.focus !== null && s.rest !== null)) return fresh();
+      !(s.rest.id === 'short' || rewards.some(r => r.id === s.rest.id)))) || (s.focus !== null && s.rest !== null)) return fresh();
     for (const [key, d] of Object.entries(s.days)) {
       if (!/^\d{4}-\d\d-\d\d$/.test(key) || !d || !time(d.ms) ||
-        !Array.isArray(d.used) || !d.used.every(id => rewards.some(r => r.id === id))) return fresh();
+        !Array.isArray(d.used) || !d.used.every(id => id === 'short' || rewards.some(r => r.id === id))) return fresh();
     }
     return s;
   } catch { return fresh(); }

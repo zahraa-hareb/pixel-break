@@ -294,6 +294,60 @@ public static class PixelActivity {
             [void][Windows.Forms.MessageBox]::Show($form,$_.Exception.Message,'Could not open report')
         }
     }
+    function Show-Celebration($offer) {
+        $reward = $offer.reward
+        $card = New-Object Windows.Forms.Form
+        $card.Text = 'Pixel Break'
+        $card.TopMost = $true
+        $card.StartPosition = 'CenterScreen'
+        $card.FormBorderStyle = 'FixedDialog'
+        $card.MaximizeBox = $false
+        $card.MinimizeBox = $false
+        $card.ClientSize = New-Object Drawing.Size(408,304)
+        $card.BackColor = $form.BackColor
+        $art = New-Object Windows.Forms.Panel
+        $art.SetBounds(0,0,408,98)
+        $art.BackColor = [Drawing.Color]::DarkSlateBlue
+        $card.Controls.Add($art)
+        $art.Add_Paint({
+            param($sender,$event)
+            $g = $event.Graphics
+            $pattern = switch ($reward.id) {
+                'coffee' { '00111100','01111110','01100110','01110110','01101110','01111110','00111100' }
+                'tea' { '00101000','00000000','11111110','01111010','01111110','00110000','11111110' }
+                'cart' { '11000000','01111111','00101010','00111110','00010000','00011110','00010010' }
+                default { '00100100','00111100','11111111','11100111','01100110','01100110','01111110' }
+            }
+            for ($y=0; $y -lt $pattern.Count; $y++) {
+                for ($x=0; $x -lt $pattern[$y].Length; $x++) {
+                    if ($pattern[$y][$x] -eq '1') {
+                        $g.FillRectangle([Drawing.Brushes]::PaleGreen,(172+8*$x),(20+8*$y),8,8)
+                    }
+                }
+            }
+        })
+        $heading = if ($offer.sessionName) { "Bravo! $($offer.sessionName) complete" } else { "Bravo! $($reward.title) unlocked" }
+        foreach ($row in @(@($heading,110,34,14),@("$($reward.title)  /  $($reward.length) min",147,28,12),@($reward.ar,179,40,13))) {
+            $label = New-Object Windows.Forms.Label
+            $label.Text = $row[0]
+            $label.SetBounds(12,$row[1],384,$row[2])
+            $label.TextAlign = 'MiddleCenter'
+            $label.AutoEllipsis = $true
+            $label.ForeColor = [Drawing.Color]::White
+            $label.Font = New-Object Drawing.Font('Segoe UI',$row[3])
+            $card.Controls.Add($label)
+        }
+        $take = Add-Button $card "Take $($reward.length)-min break" 22 242 175
+        $take.BackColor = [Drawing.Color]::PaleGreen
+        $take.ForeColor = [Drawing.Color]::Black
+        $take.DialogResult = 'Yes'
+        $keep = Add-Button $card 'Keep working' 211 242 175
+        $keep.DialogResult = 'No'
+        try {
+            $choice = switch ($card.ShowDialog($form)) { 'Yes' { 'break' } 'No' { 'continue' } default { 'dismiss' } }
+            Refresh-Timer "reward-choice $choice $($reward.id) $($offer.sessionId) $($offer.day)"
+        } finally { $card.Dispose() }
+    }
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 500
     $sampleClock = [Diagnostics.Stopwatch]::StartNew()
@@ -301,14 +355,14 @@ public static class PixelActivity {
         if ($form.Visible -and $form.Enabled -and !$menu.Visible -and $form.WindowState -ne 'Minimized') {
             [PixelPin]::OnAppSwitch($form.Handle)
         }
-        $before = @($data.available | ForEach-Object { $_.id })
         if ($data.tracking -and $data.mode -eq 'Focus' -and $sampleClock.ElapsedMilliseconds -ge 5000) {
             $sampleClock.Restart()
             Refresh-Timer ("sample " + (Get-ActivitySample))
         } else { Refresh-Timer 'tick' }
-        $newReward = $data.available | Where-Object { $_.id -notin $before } | Select-Object -First 1
-        if ($newReward) {
-            $tip.Show("$($newReward.title)  Right-click to take your break.",$form,10,54,5000)
+        if ($data.celebration -and $form.Enabled -and !$menu.Visible -and !$script:showingReward) {
+            $script:showingReward = $true
+            try { Show-Celebration $data.celebration }
+            finally { $script:showingReward = $false }
         }
     })
     $timer.Start()
