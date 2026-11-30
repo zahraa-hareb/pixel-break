@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { reportPage } from './report.mjs';
 import { createInterface } from 'node:readline';
 import { fresh, decode, act, advance, dateKey, minute, rewards, streak } from './timer.mjs';
@@ -10,6 +11,18 @@ const file = join(dir, 'desktop.json');
 let state = fresh();
 try { state = decode(readFileSync(file, 'utf8')); }
 catch (err) { if (err.code !== 'ENOENT') throw err; }
+for (const [index, entry] of (state.sessions ?? []).entries()) {
+  entry.id ??= randomUUID();
+  if (index < state.sessions.length - 1) entry.closed = true;
+  if (!entry.byDay) {
+    const startDay = dateKey(new Date(entry.started));
+    const upperBound = state.sessions[index + 1]?.started ?? Date.now();
+    entry.byDay = {};
+    if (startDay === dateKey(new Date(upperBound))) {
+      entry.byDay[startDay] = entry.duration - entry.remaining;
+    } else entry.partialHistory = entry.duration !== entry.remaining;
+  }
+}
 for await (const line of createInterface({ input: process.stdin })) {
   const [action, id] = line.split(' ');
   const now = Date.now();
@@ -18,7 +31,16 @@ for await (const line of createInterface({ input: process.stdin })) {
   let session = s.sessions.at(-1);
   if (session && !session.closed && s.focus !== null && session.remaining > 0) {
     const elapsed = Math.min(session.remaining, Math.max(0, now - s.focus));
+    const from = s.focus;
     advance(s, s.focus + elapsed);
+    for (let cursor = from; cursor < from + elapsed;) {
+      const midnight = new Date(cursor);
+      midnight.setHours(24, 0, 0, 0);
+      const end = Math.min(from + elapsed, midnight.getTime());
+      const day = dateKey(new Date(cursor));
+      session.byDay[day] = (session.byDay[day] ?? 0) + end - cursor;
+      cursor = end;
+    }
     session.remaining -= elapsed;
     if (!session.remaining) s.focus = null;
   } else advance(s, now);
@@ -30,13 +52,35 @@ for await (const line of createInterface({ input: process.stdin })) {
     const minutes = Number(id);
     const name = line.split(' ').slice(2).join(' ').trim().slice(0, 80);
     if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 && name) {
-      session = { name, started: now, duration: minutes * minute, remaining: minutes * minute };
+      if (session) session.closed = true;
+      session = { id: randomUUID(), name, started: now, duration: minutes * minute, remaining: minutes * minute, byDay: {} };
       s.sessions.push(session);
       s.rest = null;
       s.focus = now;
     }
   }
   const today = dateKey(new Date(now));
+  if (action === 'list-sessions') {
+    console.log(JSON.stringify(s.sessions.map(item => ({
+      id: item.id, name: item.name, date: new Date(item.started).toLocaleString(),
+      minutes: Number(((item.duration - item.remaining) / minute).toFixed(1)),
+      partial: Boolean(item.partialHistory),
+    })).reverse()));
+    continue;
+  }
+  if (action === 'delete-session') {
+    const index = s.sessions.findIndex(item => item.id === id);
+    if (index >= 0) {
+      const [removed] = s.sessions.splice(index, 1);
+      for (const [day, ms] of Object.entries(removed.byDay)) {
+        if (s.days[day]) s.days[day].ms = Math.max(0, s.days[day].ms - ms);
+      }
+      if (removed === session) {
+        if (!removed.closed) s.focus = null;
+        session = s.sessions.at(-1);
+      }
+    }
+  }
   if (action === 'web-report') {
     const path = join(dir, 'focus-report.html');
     try {
@@ -50,6 +94,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     s.focus = null;
     s.rest = null;
     s.sessions = s.sessions.filter(item => dateKey(new Date(item.started)) !== today);
+    for (const item of s.sessions) delete item.byDay[today];
     session = undefined;
     if (s.sessions.length) s.sessions.at(-1).closed = true;
     s.days[today] = { ms: 0, used: [] };

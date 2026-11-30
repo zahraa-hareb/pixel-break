@@ -201,6 +201,24 @@ try {
                 [void][Windows.Forms.MessageBox]::Show($form,$_.Exception.Message,'Could not save report')
             } finally { $save.Dispose() }
         })
+        $deleteMenu = $menu.Items.Add('Delete recorded session')
+        $worker.StandardInput.WriteLine('list-sessions')
+        $entries = $worker.StandardOutput.ReadLine() | ConvertFrom-Json
+        $deleteMenu.Enabled = @($entries | Where-Object { $_ }).Count -gt 0
+        foreach ($entry in $entries) {
+            $caption = "$($entry.date)   $($entry.name.Replace('&','&&'))   ($($entry.minutes) min)"
+            $choice = $deleteMenu.DropDownItems.Add($caption)
+            $choice.Tag = $entry
+            $choice.Add_Click({
+                param($sender,$event)
+                $selected = $sender.Tag
+                $effect = if ($selected.partial) { 'Only time traceable to a specific day will be deducted. Older unallocated time will stay in your totals.' } else { 'Its recorded focus time will also be deducted from your daily totals.' }
+                $answer = [Windows.Forms.MessageBox]::Show($form,
+                    "Delete '$($selected.name)' from $($selected.date)? $effect",
+                    'Delete session','YesNo','Question','Button2')
+                if ($answer -eq 'Yes') { Refresh-Timer "delete-session $($selected.id)" }
+            })
+        }
         $resetItem = $menu.Items.Add('Reset today...')
         $resetItem.Add_Click({
             $answer = [Windows.Forms.MessageBox]::Show($form,

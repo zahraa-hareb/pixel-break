@@ -19,6 +19,11 @@ The widget counts down, supports click-to-pause and resumes on another
 click. At zero it pauses automatically. Earlier work still counts toward
 today's total. Open the desktop web report for a breakdown by session.
 
+To correct a mistake, choose **More > Options > Delete recorded session**,
+select the task by start time, and confirm. The widget removes it from future
+reports and deducts its tracked time from the corresponding days. The prompt
+flags older sessions whose daily allocation is only partially known.
+
 ## Quick start after cloning
 
 Install Node.js 20 or later and check that `node --version` works in a new
