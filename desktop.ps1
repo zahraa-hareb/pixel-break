@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName Microsoft.VisualBasic
 [Windows.Forms.Application]::EnableVisualStyles()
 $mutex = New-Object Threading.Mutex($false, 'Local\PixelBreakDesktopWidget')
 try { $owns = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owns = $true }
@@ -56,6 +57,9 @@ try {
         $time = '{0}:{1:00}:{2:00}' -f [math]::Floor($s/3600),[math]::Floor(($s%3600)/60),($s%60)
         $g.DrawString($time,$clockFont,[Drawing.Brushes]::White,60,1)
         $line = if ($data.mode -eq 'Paused') { 'Click to focus' } elseif ($data.mode -eq 'Break') { 'On break' } else { $data.next }
+        if ($data.sessionName -and $data.mode -ne 'Break') {
+            $line = if ($data.seconds -eq 0) { "Done: $($data.sessionName)" } elseif ($data.mode -eq 'Paused') { "Paused: $($data.sessionName)" } else { $data.sessionName }
+        }
         $g.DrawString($line,$smallFont,[Drawing.Brushes]::Gainsboro,62,31)
         $g.FillRectangle([Drawing.Brushes]::DimGray,63,52,180,4)
         $g.FillRectangle([Drawing.Brushes]::PaleGreen,63,52,[int](180*$data.progress),4)
@@ -79,6 +83,19 @@ try {
     })
     $menu.Add_Opening({
         $menu.Items.Clear()
+        $newItem = $menu.Items.Add('New timed session...')
+        $newItem.Add_Click({
+            $name = [Microsoft.VisualBasic.Interaction]::InputBox('What are you working on?', 'New timed session', 'Code review').Trim()
+            if (!$name) { return }
+            $duration = [Microsoft.VisualBasic.Interaction]::InputBox('How many minutes?', 'Session duration', '30')
+            if (!$duration) { return }
+            $minutes = 0
+            if (![int]::TryParse($duration,[ref]$minutes) -or $minutes -lt 1 -or $minutes -gt 1440) {
+                [void][Windows.Forms.MessageBox]::Show($form,'Enter a whole number from 1 to 1440.','Session duration')
+                return
+            }
+            Refresh-Timer "session $minutes $name"
+        })
         $today = [TimeSpan]::FromSeconds($data.focusSeconds)
         $todayItem = $menu.Items.Add("Focused today: $($today.ToString('hh\:mm\:ss'))")
         $todayItem.Enabled = $false

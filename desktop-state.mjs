@@ -14,14 +14,34 @@ for await (const line of createInterface({ input: process.stdin })) {
   const [action, id] = line.split(' ');
   const now = Date.now();
   const s = structuredClone(state);
-  if (action === 'toggle' || action === 'break') act(s, now, action, id);
-  else advance(s, now);
+  s.sessions ??= [];
+  let session = s.sessions.at(-1);
+  if (session && !session.closed && s.focus !== null && session.remaining > 0) {
+    const elapsed = Math.min(session.remaining, Math.max(0, now - s.focus));
+    advance(s, s.focus + elapsed);
+    session.remaining -= elapsed;
+    if (!session.remaining) s.focus = null;
+  } else advance(s, now);
+  if (action === 'toggle' || action === 'break') {
+    if (action === 'toggle' && session?.remaining === 0) session.closed = true;
+    act(s, now, action, id);
+  }
+  if (action === 'session') {
+    const minutes = Number(id);
+    const name = line.split(' ').slice(2).join(' ').trim().slice(0, 80);
+    if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 && name) {
+      session = { name, started: now, duration: minutes * minute, remaining: minutes * minute };
+      s.sessions.push(session);
+      s.rest = null;
+      s.focus = now;
+    }
+  }
   const today = dateKey(new Date(now));
   if (action === 'web-report') {
     const path = join(dir, 'focus-report.html');
     try {
       const days = { [today]: { ms: 0, used: [] }, ...s.days };
-      writeFileSync(path, reportPage(days, 'desktop', new Date(now)));
+      writeFileSync(path, reportPage(days, 'desktop', new Date(now), s.sessions));
       console.log(JSON.stringify({ path }));
     } catch (error) { console.log(JSON.stringify({ error: error.message })); }
     continue;
@@ -29,6 +49,9 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (action === 'reset-today') {
     s.focus = null;
     s.rest = null;
+    s.sessions = s.sessions.filter(item => dateKey(new Date(item.started)) !== today);
+    session = undefined;
+    if (s.sessions.length) s.sessions.at(-1).closed = true;
     s.days[today] = { ms: 0, used: [] };
   }
   if (action === 'report') {
@@ -40,7 +63,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     console.log(JSON.stringify(rows));
     continue;
   }
-  if (action !== 'tick' || (state.rest && !s.rest)) {
+  if (action !== 'tick' || (state.rest && !s.rest) || (state.focus !== null && s.focus === null)) {
     writeFileSync(file + '.tmp', JSON.stringify(s));
     renameSync(file + '.tmp', file);
     state = s;
@@ -49,7 +72,9 @@ for await (const line of createInterface({ input: process.stdin })) {
   const next = rewards.find(r => r.at * minute > d.ms);
   console.log(JSON.stringify({
     focusSeconds: Math.floor(d.ms / 1000),
-    seconds: s.rest ? Math.ceil((s.rest.ends-now)/1000) : Math.floor(d.ms/1000),
+    sessionName: session && !session.closed ? session.name : '',
+    seconds: s.rest ? Math.ceil((s.rest.ends-now)/1000) : session && !session.closed ?
+      Math.ceil(session.remaining/1000) : Math.floor(d.ms/1000),
     mode: s.rest ? 'Break' : s.focus !== null ? 'Focus' : 'Paused',
     next: next ? next.title + ' in ' + Math.ceil((next.at * minute-d.ms)/minute) + 'm' : 'All rewards unlocked',
     progress: next ? d.ms/(next.at * minute) : 1,

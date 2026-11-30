@@ -1,4 +1,5 @@
-export function reportPage(days, source, now = new Date()) {
+export function reportPage(days, source, now = new Date(), sessions = []) {
+  const safeText = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const rows = Object.entries(days)
     .filter(([date]) => /^\d{4}-\d{2}-\d{2}$/.test(date))
     .sort(([a], [b]) => b.localeCompare(a));
@@ -25,6 +26,8 @@ meter{display:block;width:90%;height:.7rem;accent-color:#baf582}time{white-space
 <section class="stats" aria-label="All-time totals"><div><strong>${duration(total)}</strong>Total focus</div><div><strong>${breaks}</strong>Breaks taken</div></section>
 <h2>Daily history</h2><table><thead><tr><th>Date</th><th>Focused time</th><th>Breaks</th></tr></thead><tbody>
 ${rows.map(([date, day]) => `<tr><th scope="row"><time>${date}</time></th><td>${duration(day.ms)}<meter aria-label="Focus relative to your longest day" max="${peak}" value="${day.ms}"></meter></td><td>${day.used.length}</td></tr>`).join('')}
-</tbody></table></main></html>`;
+</tbody></table>${sessions.length ? `<h2>Timed sessions</h2><table><thead><tr><th>Task</th><th>Started</th><th>Focused time</th><th>Goal</th></tr></thead><tbody>
+${sessions.slice().reverse().map(item => `<tr><th scope="row">${safeText(item.name)}</th><td>${new Date(item.started).toLocaleString()}</td><td>${duration(item.duration - item.remaining)}</td><td>${duration(item.duration)}</td></tr>`).join('')}
+</tbody></table>` : ''}</main></html>`;
 }
 

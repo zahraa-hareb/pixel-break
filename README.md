@@ -9,6 +9,11 @@ Extract `Pixel-Break-Windows-x64.zip` into a folder and double-click
 Node.js and its license notices. This version uses the Windows desktop
 directly and can run offline.
 
+Right-click **New timed session** to name a task and set its duration.
+The widget counts down, supports click-to-pause and resumes on another
+click. At zero it pauses automatically. Earlier work still counts toward
+today's total. Open the desktop web report for a breakdown by session.
+
 ## Quick start after cloning
 
 Install Node.js 20 or later and check that `node --version` works in a new
