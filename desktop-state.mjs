@@ -15,6 +15,21 @@ for await (const line of createInterface({ input: process.stdin })) {
   const s = structuredClone(state);
   if (action === 'toggle' || action === 'break') act(s, now, action, id);
   else advance(s, now);
+  const today = dateKey(new Date(now));
+  if (action === 'reset-today') {
+    s.focus = null;
+    s.rest = null;
+    s.days[today] = { ms: 0, used: [] };
+  }
+  if (action === 'report') {
+    const days = { [today]: { ms: 0, used: [] }, ...s.days };
+    const rows = Object.keys(days).sort().map(date => ({
+      Date: date, FocusSeconds: Math.floor(days[date].ms / 1000),
+      FocusMinutes: Number((days[date].ms / minute).toFixed(2)), BreaksTaken: days[date].used.length,
+    }));
+    console.log(JSON.stringify(rows));
+    continue;
+  }
   if (action !== 'tick' || (state.rest && !s.rest)) {
     writeFileSync(file + '.tmp', JSON.stringify(s));
     renameSync(file + '.tmp', file);
@@ -23,6 +38,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const d = s.days[dateKey(new Date(now))] ?? { ms: 0, used: [] };
   const next = rewards.find(r => r.at * minute > d.ms);
   console.log(JSON.stringify({
+    focusSeconds: Math.floor(d.ms / 1000),
     seconds: s.rest ? Math.ceil((s.rest.ends-now)/1000) : Math.floor(d.ms/1000),
     mode: s.rest ? 'Break' : s.focus !== null ? 'Focus' : 'Paused',
     next: next ? next.title + ' in ' + Math.ceil((next.at * minute-d.ms)/minute) + 'm' : 'All rewards unlocked',

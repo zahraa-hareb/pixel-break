@@ -79,6 +79,9 @@ try {
     })
     $menu.Add_Opening({
         $menu.Items.Clear()
+        $today = [TimeSpan]::FromSeconds($data.focusSeconds)
+        $todayItem = $menu.Items.Add("Focused today: $($today.ToString('hh\:mm\:ss'))")
+        $todayItem.Enabled = $false
         $summary = $menu.Items.Add("Current streak: $($data.streak) days")
         $summary.Enabled = $false
         foreach ($reward in $data.available) {
@@ -87,6 +90,28 @@ try {
             $item.Enabled = $data.mode -ne 'Break'
             $item.Add_Click({ param($sender,$event) Refresh-Timer "break $($sender.Tag)" })
         }
+        $reportItem = $menu.Items.Add('Export daily report...')
+        $reportItem.Add_Click({
+            $save = New-Object Windows.Forms.SaveFileDialog
+            $save.Filter = 'CSV report (*.csv)|*.csv'
+            $save.FileName = "Pixel-Break-$(Get-Date -Format yyyy-MM-dd).csv"
+            try {
+                if ($save.ShowDialog($form) -eq 'OK') {
+                    $worker.StandardInput.WriteLine('report')
+                    $rows = $worker.StandardOutput.ReadLine() | ConvertFrom-Json
+                    $rows | Export-Csv -LiteralPath $save.FileName -Encoding UTF8 -NoTypeInformation -ErrorAction Stop
+                }
+            } catch {
+                [void][Windows.Forms.MessageBox]::Show($form,$_.Exception.Message,'Could not save report')
+            } finally { $save.Dispose() }
+        })
+        $resetItem = $menu.Items.Add('Reset today...')
+        $resetItem.Add_Click({
+            $answer = [Windows.Forms.MessageBox]::Show($form,
+                "Clear today's focus time and rewards and pause the timer? Earlier days will be kept.",
+                'Reset today','YesNo','Question','Button2')
+            if ($answer -eq 'Yes') { Refresh-Timer 'reset-today' }
+        })
         $exitItem = $menu.Items.Add('Close widget')
         $exitItem.Add_Click({ $form.Close() })
     })

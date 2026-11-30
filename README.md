@@ -22,6 +22,10 @@ On Windows, double-click **Pixel Break.cmd** for the always-on-top desktop
 widget. It uses Windows Forms and Node.js. Click to start or pause, drag to
 reposition, and right-click to take an unlocked break or close the widget.
 Desktop history lives in `%LOCALAPPDATA%\PixelBreak\desktop.json` and is
+available through the right-click menu. **Export daily report** writes a CSV
+of daily focused seconds, minutes and breaks taken. **Reset today** pauses
+the timer and clears today's focus and rewards after confirmation.
+Desktop history is
 independent of browser history. Close a running widget to keep counting
 elapsed focus time, or pause before closing to stop counting.
 
