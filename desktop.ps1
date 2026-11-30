@@ -39,7 +39,16 @@ try {
         $result = $worker.StandardOutput.ReadLine()
         if (!$result) { throw 'The desktop timer could not load or save its state.' }
         $script:data = $result | ConvertFrom-Json
-        $play.Text = if ($data.mode -eq 'Break') { 'End break' } elseif ($data.mode -eq 'Focus') { 'Pause' } elseif ($data.sessionName -and $data.seconds -gt 0) { 'Resume' } else { 'Start' }
+        $action = if ($data.mode -eq 'Break') { 'End break' } elseif ($data.mode -eq 'Focus') { 'Pause focus' } elseif ($data.focusSeconds -gt 0 -or $data.sessionName) { 'Resume focus' } else { 'Start focus' }
+        if ($action -ne $play.AccessibleName) {
+            $play.AccessibleName = $action
+            $play.Text = switch ($action) {
+                'Pause focus' { [char]0xE769 }
+                'End break'   { [char]0xE71A }
+                default       { [char]0xE768 }
+            }
+            $tip.SetToolTip($play,"$action (Ctrl+P)")
+        }
         $form.Invalidate()
     }
     function Add-Button($parent,$caption,$x,$y,$width) {
@@ -53,11 +62,12 @@ try {
         $parent.Controls.Add($button)
         return $button
     }
-    $play = Add-Button $form 'Start' 224 14 80
+    $play = Add-Button $form '' 260 10 44
+    $play.Height = 44
+    $play.Font = New-Object Drawing.Font('Segoe MDL2 Assets',15)
     $play.BackColor = [Drawing.Color]::PaleGreen
     $play.ForeColor = [Drawing.Color]::Black
     $play.Add_Click({ Refresh-Timer 'toggle' })
-    $tip.SetToolTip($play,'Start or pause (Ctrl+P)')
     $expand = Add-Button $form 'More' 310 14 66
     $panel = New-Object Windows.Forms.Panel
     $panel.SetBounds(0,64,384,130)
@@ -137,10 +147,10 @@ try {
         if ($data.sessionName -and $data.mode -ne 'Break') {
             $line = if ($data.seconds -eq 0) { "Done: $($data.sessionName)" } elseif ($data.mode -eq 'Paused') { "Paused: $($data.sessionName)" } else { $data.sessionName }
         }
-        $bounds = New-Object Drawing.Rectangle(62,31,155,19)
+        $bounds = New-Object Drawing.Rectangle(62,31,190,19)
         [Windows.Forms.TextRenderer]::DrawText($g,$line,$smallFont,$bounds,[Drawing.Color]::Gainsboro,([Windows.Forms.TextFormatFlags]'EndEllipsis,SingleLine,NoPrefix'))
-        $g.FillRectangle([Drawing.Brushes]::DimGray,63,52,154,4)
-        $g.FillRectangle([Drawing.Brushes]::PaleGreen,63,52,[int](154*$data.progress),4)
+        $g.FillRectangle([Drawing.Brushes]::DimGray,63,52,189,4)
+        $g.FillRectangle([Drawing.Brushes]::PaleGreen,63,52,[int](189*$data.progress),4)
     })
     $form.Add_MouseDown({ param($sender,$event)
         if ($event.Button -eq 'Left') { $script:start = [Windows.Forms.Cursor]::Position; $script:origin = $form.Location; $script:drag = $false; $form.Capture = $true }
