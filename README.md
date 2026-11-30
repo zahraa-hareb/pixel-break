@@ -53,6 +53,13 @@ Run `node --test timer.test.mjs` for the timer tests.
 
 ## Timer and reminders
 
+On Windows, turn on **Options > Track app and idle time** to include activity
+in the desktop web report. While focusing, the widget checks the foreground
+process name and time since the last input every five seconds. After two
+minutes without input, samples count as idle. Focus totals still include
+idle time. Daily and session totals stay on this device. Browser tabs appear
+under their browser process. Tracking defaults to off.
+
 Choose **Open web report** from the desktop right-click menu or the browser
 timer's Today panel. Each report shows the selected timer's daily focus and
 break counts, with all-time totals. Open it again for the latest snapshot.

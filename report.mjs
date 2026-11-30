@@ -1,4 +1,4 @@
-export function reportPage(days, source, now = new Date(), sessions = []) {
+export function reportPage(days, source, now = new Date(), sessions = [], activity = {}) {
   const safeText = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const rows = Object.entries(days)
     .filter(([date]) => /^\d{4}-\d{2}-\d{2}$/.test(date))
@@ -11,6 +11,22 @@ export function reportPage(days, source, now = new Date(), sessions = []) {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor(seconds / 60) % 60;
     return hours ? `${hours}h ${minutes}m` : minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+  }
+  const sampled = new Map();
+  for (const owner of [{ activity }, ...sessions]) {
+    for (const [day, apps] of Object.entries(owner.activity ?? {})) {
+      const totals = sampled.get(day) ?? new Map();
+      sampled.set(day, totals);
+      for (const [name, ms] of Object.entries(apps)) totals.set(name, (totals.get(name) ?? 0) + ms);
+    }
+  }
+  function appName(key) { return key === 'idle' ? 'Idle' : safeText(key.slice(4)); }
+  function appSummary(item) {
+    const totals = new Map();
+    for (const apps of Object.values(item.activity ?? {})) {
+      for (const [key, value] of Object.entries(apps)) totals.set(key, (totals.get(key) ?? 0) + value);
+    }
+    return [...totals].sort((a,b) => b[1]-a[1]).map(([key, ms]) => `${appName(key)} · ${duration(ms)}`).join(', ');
   }
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${source === 'desktop' ? '<meta http-equiv="refresh" content="15">' : ''}
@@ -28,7 +44,8 @@ meter{display:block;width:90%;height:.7rem;accent-color:#baf582}time{white-space
 <h2>Daily history</h2><table><thead><tr><th>Date</th><th>Focused time</th><th>Breaks</th></tr></thead><tbody>
 ${rows.map(([date, day]) => `<tr><th scope="row"><time>${date}</time></th><td>${duration(day.ms)}<meter aria-label="Focus relative to your longest day" max="${peak}" value="${day.ms}"></meter></td><td>${day.used.length}</td></tr>`).join('')}
 </tbody></table>${sessions.length ? `<h2>Timed sessions</h2><table><thead><tr><th>Task</th><th>Started</th><th>Focused time</th><th>Goal</th></tr></thead><tbody>
-${sessions.slice().reverse().map(item => `<tr><th scope="row">${safeText(item.name)}</th><td>${new Date(item.started).toLocaleString()}</td><td>${duration(item.duration - item.remaining)}</td><td>${duration(item.duration)}</td></tr>`).join('')}
-</tbody></table>` : ''}</main></html>`;
+${sessions.slice().reverse().map(item => `<tr><th scope="row">${safeText(item.name)}<small style="display:block;font-weight:normal">${appSummary(item)}</small></th><td>${new Date(item.started).toLocaleString()}</td><td>${duration(item.duration - item.remaining)}</td><td>${duration(item.duration)}</td></tr>`).join('')}
+</tbody></table>` : ''}${sampled.size ? `<h2>Activity during focus</h2><p>Estimated from five-second samples. Idle begins after two minutes without input and counts toward focus time.</p><table><thead><tr><th>Date</th><th>App or idle</th><th>Sampled time</th></tr></thead><tbody>
+${[...sampled].sort(([a],[b]) => b.localeCompare(a)).flatMap(([day, apps]) => [...apps].sort((a,b) => b[1]-a[1]).map(([key, ms]) => `<tr><td>${safeText(day)}</td><th scope="row">${appName(key)}</th><td>${duration(ms)}</td></tr>`)).join('')}</tbody></table>` : ''}</main></html>`;
 }
 

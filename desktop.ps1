@@ -51,6 +51,35 @@ try {
         }
         $form.Invalidate()
     }
+    function Get-ActivitySample {
+        if (-not ('PixelActivity' -as [type])) {
+            Add-Type @'
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+public static class PixelActivity {
+    [StructLayout(LayoutKind.Sequential)]
+    struct InputTime { public uint size, tick; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref InputTime info);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    public static string Sample() {
+        var info = new InputTime { size = (uint)Marshal.SizeOf(typeof(InputTime)) };
+        if (!GetLastInputInfo(ref info)) return "";
+        if (unchecked((uint)Environment.TickCount - info.tick) >= 120000) return "idle";
+        uint pid;
+        if (GetWindowThreadProcessId(GetForegroundWindow(), out pid) == 0) return "";
+        try {
+            using (var process = Process.GetProcessById((int)pid)) return "app:" + process.ProcessName;
+        } catch (ArgumentException) { return ""; }
+          catch (InvalidOperationException) { return ""; }
+          catch (System.ComponentModel.Win32Exception) { return ""; }
+    }
+}
+'@
+        }
+        return [PixelActivity]::Sample()
+    }
     function Add-Button($parent,$caption,$x,$y,$width) {
         $button = New-Object Windows.Forms.Button
         $button.Text = $caption
@@ -171,6 +200,12 @@ try {
     })
     $menu.Add_Opening({
         $menu.Items.Clear()
+        $tracking = $menu.Items.Add('Track app and idle time')
+        $tracking.Checked = $data.tracking -eq $true
+        $tracking.Add_Click({
+            if ($data.tracking) { Refresh-Timer 'tracking off' }
+            else { Refresh-Timer 'tracking on' }
+        })
         $newItem = $menu.Items.Add('New timed session...')
         $newItem.Add_Click({ Edit-Session })
         $today = [TimeSpan]::FromSeconds($data.focusSeconds)
@@ -241,9 +276,13 @@ try {
     }
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 500
+    $sampleClock = [Diagnostics.Stopwatch]::StartNew()
     $timer.Add_Tick({
         $before = @($data.available | ForEach-Object { $_.id })
-        Refresh-Timer 'tick'
+        if ($data.tracking -and $data.mode -eq 'Focus' -and $sampleClock.ElapsedMilliseconds -ge 5000) {
+            $sampleClock.Restart()
+            Refresh-Timer ("sample " + (Get-ActivitySample))
+        } else { Refresh-Timer 'tick' }
         $newReward = $data.available | Where-Object { $_.id -notin $before } | Select-Object -First 1
         if ($newReward) {
             $tip.Show("$($newReward.title)  Right-click to take your break.",$form,10,54,5000)

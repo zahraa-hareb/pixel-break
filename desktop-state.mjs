@@ -12,7 +12,7 @@ const reportPath = join(dir, 'focus-report.html');
 function saveReport(s, now) {
   const today = dateKey(new Date(now));
   const days = { [today]: { ms: 0, used: [] }, ...s.days };
-  writeFileSync(reportPath + '.tmp', reportPage(days, 'desktop', new Date(now), s.sessions));
+  writeFileSync(reportPath + '.tmp', reportPage(days, 'desktop', new Date(now), s.sessions, s.activity));
   renameSync(reportPath + '.tmp', reportPath);
 }
 let state = fresh();
@@ -30,6 +30,9 @@ for (const [index, entry] of (state.sessions ?? []).entries()) {
     } else entry.partialHistory = entry.duration !== entry.remaining;
   }
 }
+let lastSample = Date.now();
+let lastSave = lastSample;
+let pendingSamples = false;
 for await (const line of createInterface({ input: process.stdin })) {
   const [action, id] = line.split(' ');
   const now = Date.now();
@@ -67,6 +70,22 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
   }
   const today = dateKey(new Date(now));
+  if (action === 'tracking') s.tracking = id === 'on';
+  if (['tracking', 'toggle', 'break', 'session', 'reset-today'].includes(action)) lastSample = now;
+  if (action === 'sample') {
+    const label = line.slice(7).trim();
+    if (s.tracking && s.focus !== null && state.focus !== null &&
+        (label === 'idle' || /^app:.{1,260}$/u.test(label))) {
+      const midnight = new Date(now);
+      midnight.setHours(0, 0, 0, 0);
+      const elapsed = Math.max(0, now - Math.max(lastSample, now - 5000, state.focus, midnight.getTime()));
+      const owner = session && !session.closed ? session : s;
+      owner.activity ??= {};
+      const bucket = owner.activity[today] ??= {};
+      bucket[label] = (bucket[label] ?? 0) + elapsed;
+    }
+    lastSample = now;
+  }
   if (action === 'list-sessions') {
     console.log(JSON.stringify(s.sessions.map(item => ({
       id: item.id, name: item.name, date: new Date(item.started).toLocaleString(),
@@ -100,6 +119,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     s.rest = null;
     s.sessions = s.sessions.filter(item => dateKey(new Date(item.started)) !== today);
     for (const item of s.sessions) delete item.byDay[today];
+    for (const owner of [s, ...s.sessions]) {
+      if (owner.activity) delete owner.activity[today];
+    }
     session = undefined;
     if (s.sessions.length) s.sessions.at(-1).closed = true;
     s.days[today] = { ms: 0, used: [] };
@@ -113,18 +135,25 @@ for await (const line of createInterface({ input: process.stdin })) {
     console.log(JSON.stringify(rows));
     continue;
   }
-  if (action !== 'tick' || (state.rest && !s.rest) || (state.focus !== null && s.focus === null)) {
+  const finished = (state.rest && !s.rest) || (state.focus !== null && s.focus === null);
+  if ((action !== 'tick' && action !== 'sample') || finished || (action === 'sample' && now - lastSave >= minute)) {
     writeFileSync(file + '.tmp', JSON.stringify(s));
     renameSync(file + '.tmp', file);
     state = s;
+    lastSave = now;
+    pendingSamples = false;
     if (action === 'reset-today' || action === 'delete-session') {
       try { saveReport(s, now); }
       catch { console.error('Could not refresh the report file. Reopen Report to retry.'); }
     }
+  } else if (action === 'sample') {
+    state = s;
+    pendingSamples = true;
   }
   const d = s.days[dateKey(new Date(now))] ?? { ms: 0, used: [] };
   const next = rewards.find(r => r.at * minute > d.ms);
   console.log(JSON.stringify({
+    tracking: s.tracking === true,
     focusSeconds: Math.floor(d.ms / 1000),
     sessionName: session && !session.closed ? session.name : '',
     seconds: s.rest ? Math.ceil((s.rest.ends-now)/1000) : session && !session.closed ?
@@ -134,5 +163,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     progress: next ? d.ms/(next.at * minute) : 1,
     streak: streak(s, now), available: rewards.filter(r => r.at * minute <= d.ms && !d.used.includes(r.id)),
   }));
+}
+if (pendingSamples) {
+  writeFileSync(file + '.tmp', JSON.stringify(state));
+  renameSync(file + '.tmp', file);
 }
 
