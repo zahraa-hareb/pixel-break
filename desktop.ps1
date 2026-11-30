@@ -22,6 +22,26 @@ try {
     $form.Text = 'Pixel Break'
     $form.FormBorderStyle = 'None'
     $form.TopMost = $true
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class PixelPin {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after,
+        int x, int y, int width, int height, uint flags);
+    static IntPtr previous;
+    public static void OnAppSwitch(IntPtr widget) {
+        var active = GetForegroundWindow();
+        if (active == previous || active == IntPtr.Zero) return;
+        previous = active;
+        // GA_ROOTOWNER also covers dialogs belonging to the widget.
+        if (active == widget || GetAncestor(active, 3) == widget) return;
+        // HWND_TOPMOST with NOSIZE, NOMOVE and NOACTIVATE keeps typing in the active app.
+        SetWindowPos(widget, new IntPtr(-1), 0, 0, 0, 0, 0x13);
+    }
+}
+'@
     $form.StartPosition = 'Manual'
     $form.ClientSize = New-Object Drawing.Size(384,64)
     $form.KeyPreview = $true
@@ -278,6 +298,9 @@ public static class PixelActivity {
     $timer.Interval = 500
     $sampleClock = [Diagnostics.Stopwatch]::StartNew()
     $timer.Add_Tick({
+        if ($form.Visible -and $form.Enabled -and !$menu.Visible -and $form.WindowState -ne 'Minimized') {
+            [PixelPin]::OnAppSwitch($form.Handle)
+        }
         $before = @($data.available | ForEach-Object { $_.id })
         if ($data.tracking -and $data.mode -eq 'Focus' -and $sampleClock.ElapsedMilliseconds -ge 5000) {
             $sampleClock.Restart()
