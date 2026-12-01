@@ -53,6 +53,9 @@ function displayReport(model) {
       row(el('sessions'), [session.name, new Date(session.started).toLocaleString(), duration(ms), duration(session.duration), appTimes]);
     }
     el('no-sessions').hidden = Boolean(el('sessions').rows.length);
+    el('session-total').textContent = duration(model.dailySessions[date]?.ms ?? 0);
+    const count = el('sessions').rows.length;
+    el('session-caption').textContent = 'Across ' + count + (count === 1 ? ' timed session' : ' timed sessions') + ' on ' + date;
     el('apps').replaceChildren();
     for (const [id, ms] of Object.entries(apps).sort((a,b) => b[1] - a[1])) row(el('apps'), [appName(id), duration(ms)]);
     el('no-activity').hidden = Boolean(el('apps').rows.length);
@@ -70,6 +73,9 @@ function displayReport(model) {
     render();
   });
   window.addEventListener('hashchange', restoreDate);
+  for (const [day, summary] of Object.entries(model.dailySessions).sort(([a],[b]) => b.localeCompare(a))) {
+    row(el('session-history'), [day, summary.count, duration(summary.ms)]);
+  }
   restoreDate();
 }
 
@@ -88,6 +94,16 @@ export function reportPage(days, source, now = new Date(), sessions = [], activi
       name, started, startDay: dateKey(new Date(started)), byDay, duration, remaining, activity,
     })),
   };
+  model.dailySessions = {};
+  for (const item of model.sessions) {
+    const allocations = item.byDay ?? { [item.startDay]: item.duration - item.remaining };
+    for (const [date, ms] of Object.entries({ [item.startDay]: 0, ...allocations })) {
+      if (!ms && date !== item.startDay) continue;
+      const day = model.dailySessions[date] ??= { count: 0, ms: 0 };
+      day.count++;
+      day.ms += ms;
+    }
+  }
   const json = JSON.stringify(model).replaceAll('<', '\\u003c');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${desktop ? '<meta http-equiv="refresh" content="15">' : ''}
@@ -105,7 +121,9 @@ ${desktop ? '<div><strong id="selected-total"></strong>Time in selected apps</di
 <p id="no-day" hidden>No focus recorded for this date.</p>
 <section ${desktop ? '' : 'hidden'}><fieldset><legend>Apps to include in the total</legend><div id="choices"></div>
 <p id="save-note">${Object.keys(totals).some(date => Object.keys(totals[date]).some(id => id.startsWith('app:'))) ? 'Your choices are saved in this browser.' : 'Enable app tracking in the widget during focus to record app usage.'}</p></fieldset>
-<h2>Timed sessions</h2><table><thead><tr><th>Task</th><th>Started</th><th>Focus on this date</th><th>Goal</th><th>Activity</th></tr></thead><tbody id="sessions"></tbody></table><p id="no-sessions">No sessions for this date.</p>
+<h2>Timed sessions</h2><p><strong id="session-total"></strong><span id="session-caption"></span></p>
+<table><thead><tr><th>Task</th><th>Started</th><th>Focus on this date</th><th>Goal</th><th>Activity</th></tr></thead><tbody id="sessions"></tbody></table><p id="no-sessions">No sessions for this date.</p>
+<details><summary>Compare session totals by date</summary><table><thead><tr><th>Date</th><th>Sessions</th><th>Timed focus</th></tr></thead><tbody id="session-history"></tbody></table></details>
 <h2>Activity during focus</h2><table><thead><tr><th>App or idle</th><th>Sampled time</th></tr></thead><tbody id="apps"></tbody></table><p id="no-activity">No activity samples for this date.</p></section>
 </main><script>const model=${json};model.today=()=> (${dateKey.toString()})(new Date());(${displayReport.toString()})(model);</script></html>`;
 }
