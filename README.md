@@ -66,8 +66,10 @@ idle time. Daily and session totals stay on this device. Browser tabs appear
 under their browser process. Tracking defaults to off.
 
 Choose **Open web report** from the desktop right-click menu or the browser
-timer's Today panel. Each report shows the selected timer's daily focus and
-break counts, with all-time totals. Open it again for the latest snapshot.
+timer's Today panel. Reports open on today's local date. Pick another date
+to view its focus and breaks. In the widget report, check apps to see their
+combined sampled time for that date. The report remembers the choices in
+the browser used to open it. Idle time is excluded from that sum.
 
 Focus accrues until you pause it or start a reward break. If you close the page
 with focus running, the elapsed time counts when you open it again. Breaks end
